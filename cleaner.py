@@ -9,8 +9,31 @@ from googleapiclient.errors import HttpError
 # If modifying these scopes, delete the file token.json.
 SCOPES = [
           "https://www.googleapis.com/auth/gmail.readonly",
-          "https://www.googleapis.com/auth/drive.readonly"
+          "https://www.googleapis.com/auth/drive.readonly",
+          "https://www.googleapis.com/auth/gmail.modify",
+          "https://mail.google.com/"
          ]
+
+
+def check_storage(creds):
+   try:
+        # Authenticate and build the service (assumes valid credentials)
+        service = build("drive", "v3", credentials=creds)
+        # Fetch the 'about' resource fields
+        about_info = service.about().get(fields="storageQuota").execute()
+        quota = about_info.get("storageQuota", {})
+
+        limit = int(quota.get("limit", 0))
+        usage = int(quota.get("usage", 0))
+        storage_left = limit - usage
+
+        print(f"Total Limit: {limit / (1024**3):.2f} GB")
+        print(f"Total Used: {usage / (1024**3):.2f} GB")
+        print(f"Storage Left: {storage_left / (1024**3):.2f} GB")
+              
+   except HttpError as error:
+        # TODO(developer) - Handle errors from gmail API.
+        print(f"An error occurred: {error}")
 
 
 def main():
@@ -36,6 +59,9 @@ def main():
     with open("token.json", "w") as token:
       token.write(creds.to_json())
 
+  print("Storage before")
+  check_storage(creds)
+
   try:
     # Call the Gmail API
     service = build("gmail", "v1", credentials=creds)
@@ -55,48 +81,38 @@ def main():
     print(f"An error occurred: {error}")
 
   try:
-        # Call the Gmail API
-        service = build("gmail", "v1", credentials=creds)
-        results = (
-            service.users().messages().list(userId="me", labelIds=["INBOX"], maxResults=2, q="nextdoor").execute()
+    # Call the Gmail API
+    service = build("gmail", "v1", credentials=creds)
+    results = (
+        service.users().messages().list(userId="me", labelIds=["INBOX"], maxResults=2, q="nextdoor").execute()
+    )
+    messages = results.get("messages", [])
+
+    if not messages:
+        print("No messages found.")
+        return
+    msg_ids = []
+
+    print("Messages moved to trash:")
+    for message in messages:
+        print(f'Message ID: {message["id"]}')
+        msg = (
+            service.users().messages().get(userId="me", id=message["id"]).execute()
         )
-        messages = results.get("messages", [])
+        service.users().messages().trash(userId="me", id=message["id"]).execute()
+        print(f'  Subject: {msg["snippet"]}')
+        msg_ids.append(message["id"])
 
-        if not messages:
-            print("No messages found.")
-            return
-
-        print("Messages:")
-        for message in messages:
-            print(f'Message ID: {message["id"]}')
-            msg = (
-                service.users().messages().get(userId="me", id=message["id"]).execute()
-            )
-            print(f'  Subject: {msg["snippet"]}')
+    service.users().messages().batchDelete(userId="me", body={"ids":msg_ids}).execute()
+    #service.users().messages().delete(userId="me", id="xxxxxxxx").execute
 
   except HttpError as error:
       # TODO(developer) - Handle errors from gmail API.
       print(f"An error occurred: {error}")
 
-  try:
-          # Authenticate and build the service (assumes valid credentials)
-          service = build("drive", "v3", credentials=creds)
-          # Fetch the 'about' resource fields
-          about_info = service.about().get(fields="storageQuota").execute()
-          quota = about_info.get("storageQuota", {})
-
-          limit = int(quota.get("limit", 0))
-          usage = int(quota.get("usage", 0))
-          storage_left = limit - usage
-
-          print(f"Total Limit: {limit / (1024**3):.2f} GB")
-          print(f"Total Used: {usage / (1024**3):.2f} GB")
-          print(f"Storage Left: {storage_left / (1024**3):.2f} GB")
-            
-  except HttpError as error:
-      # TODO(developer) - Handle errors from gmail API.
-      print(f"An error occurred: {error}")
-
+  print("Storage after")
+  check_storage(creds)
+  
 
 if __name__ == "__main__":
   main()
