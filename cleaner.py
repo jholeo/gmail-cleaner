@@ -8,7 +8,7 @@ from googleapiclient.errors import HttpError
 
 # If modifying these scopes, delete the file token.json.
 SCOPES = [
-          "https://www.googleapis.com/auth/gmail.readonly",
+          #"https://www.googleapis.com/auth/gmail.readonly",
           "https://www.googleapis.com/auth/drive.readonly",
           "https://www.googleapis.com/auth/gmail.modify",
           "https://mail.google.com/"
@@ -35,6 +35,56 @@ def check_storage(creds):
         # TODO(developer) - Handle errors from gmail API.
         print(f"An error occurred: {error}")
 
+def check_labels(creds):
+  try:
+      # Call the Gmail API
+      service = build("gmail", "v1", credentials=creds)
+      results = service.users().labels().list(userId="me").execute()
+      labels = results.get("labels", [])
+  
+      if not labels:
+        print("No labels found.")
+        return
+      print("================= Labels =======================")
+      for label in labels:
+        print(label["name"])
+      print("================= Labels END  =================")
+  
+  except HttpError as error:
+    # TODO(developer) - Handle errors from gmail API.
+    print(f"An error occurred: {error}")
+
+def delete_msgs(creds):
+  try:
+      # Call the Gmail API
+      service = build("gmail", "v1", credentials=creds)
+      results = (
+          service.users().messages().list(userId="me", labelIds=["INBOX"], maxResults=2, q="nextdoor").execute()
+      )
+      messages = results.get("messages", [])
+  
+      if not messages:
+          print("No messages found.")
+          return
+      msg_ids = []
+  
+      print("Messages moved to trash:")
+      for message in messages:
+          print(f'Message ID: {message["id"]}')
+          msg = (
+              service.users().messages().get(userId="me", id=message["id"]).execute()
+          )
+          service.users().messages().trash(userId="me", id=message["id"]).execute()
+          print(f'  Subject: {msg["snippet"]}')
+          msg_ids.append(message["id"])
+  
+      service.users().messages().batchDelete(userId="me", body={"ids":msg_ids}).execute()
+      #service.users().messages().delete(userId="me", id="xxxxxxxx").execute
+  
+  except HttpError as error:
+      # TODO(developer) - Handle errors from gmail API.
+      print(f"An error occurred: {error}")
+  
 
 def main():
   """Shows basic usage of the Gmail API.
@@ -59,60 +109,33 @@ def main():
     with open("token.json", "w") as token:
       token.write(creds.to_json())
 
-  print("Storage before")
-  check_storage(creds)
-
-  try:
-    # Call the Gmail API
-    service = build("gmail", "v1", credentials=creds)
-    results = service.users().labels().list(userId="me").execute()
-    labels = results.get("labels", [])
-
-    if not labels:
-      print("No labels found.")
-      return
-    print("================= Labels =======================")
-    for label in labels:
-      print(label["name"])
-    print("================= Labels END  =================")
-
-  except HttpError as error:
-    # TODO(developer) - Handle errors from gmail API.
-    print(f"An error occurred: {error}")
-
-  try:
-    # Call the Gmail API
-    service = build("gmail", "v1", credentials=creds)
-    results = (
-        service.users().messages().list(userId="me", labelIds=["INBOX"], maxResults=2, q="nextdoor").execute()
-    )
-    messages = results.get("messages", [])
-
-    if not messages:
-        print("No messages found.")
-        return
-    msg_ids = []
-
-    print("Messages moved to trash:")
-    for message in messages:
-        print(f'Message ID: {message["id"]}')
-        msg = (
-            service.users().messages().get(userId="me", id=message["id"]).execute()
-        )
-        service.users().messages().trash(userId="me", id=message["id"]).execute()
-        print(f'  Subject: {msg["snippet"]}')
-        msg_ids.append(message["id"])
-
-    service.users().messages().batchDelete(userId="me", body={"ids":msg_ids}).execute()
-    #service.users().messages().delete(userId="me", id="xxxxxxxx").execute
-
-  except HttpError as error:
-      # TODO(developer) - Handle errors from gmail API.
-      print(f"An error occurred: {error}")
-
-  print("Storage after")
-  check_storage(creds)
+  print("================= Storage before================= ")
+  #check_storage(creds)
+  #check_labels(creds)
+  #delete_msgs(creds)
+  print("================= Storage after =================")
   
+  #check_storage(creds)
+  try:
+        # Call the Gmail API
+        service = build("gmail", "v1", credentials=creds)
+        results = (
+            service.users().messages().list(userId="me", q="team@mail.kodekloud.com").execute()
+        )
+        print(f"Printing object type in results variable: {type(results["messages"][0])}")
+        print(results["messages"][2])
+
+        #for message in results["messages"]:   
+        payload = service.users().messages().get(userId="me", id="1a2477f8a8f0bebd").execute()
+        print((payload["payload"]["headers"]))
+           
+  except HttpError as error:
+        # TODO(developer) - Handle errors from gmail API.
+        print(f"An error occurred: {error}")
+
+
+### NEXT
+#work on collecting all message IDs, so I can count and loop through how many emails from sender I receive
 
 if __name__ == "__main__":
   main()
