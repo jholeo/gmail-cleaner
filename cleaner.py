@@ -84,7 +84,20 @@ def delete_msgs(creds):
   except HttpError as error:
       # TODO(developer) - Handle errors from gmail API.
       print(f"An error occurred: {error}")
-  
+
+def check_profile(creds):
+    try:
+          # Call the Gmail API
+          service = build("gmail", "v1", credentials=creds)
+          user_profile = service.users().getProfile(userId="me").execute()
+          print(f"User profile details:{user_profile}")
+      
+    except HttpError as error:
+      # TODO(developer) - Handle errors from gmail API.
+      print(f"An error occurred: {error}")
+
+
+    
 
 def main():
   """Shows basic usage of the Gmail API.
@@ -116,26 +129,64 @@ def main():
   print("================= Storage after =================")
   
   #check_storage(creds)
+  #check_profile(creds)
   try:
         # Call the Gmail API
         service = build("gmail", "v1", credentials=creds)
-        results = (
-            service.users().messages().list(userId="me", q="team@mail.kodekloud.com").execute()
-        )
-        print(f"Printing object type in results variable: {type(results["messages"][0])}")
-        print(results["messages"][2])
+        list_request = service.users().messages().list(userId="me")
+        counter = 0
+        msg_limiter = 0
+
+        while counter < 1:
+          print(f"============ Page:{counter+1}==============")
+          list_response = list_request.execute()
+          for message in list_response["messages"]:  #looping through each message dictionary in the messages list
+            msg_id = message["id"]
+            get_request = service.users().messages().get(userId="me", id=msg_id, format="metadata", metadataHeaders="From")
+            get_response = get_request.execute()
+            print(f"get response: {get_response}")
+            msg_headers = get_response["payload"]["headers"]
+            print(msg_headers)
+            #for header in msg_headers:
+            #   if header["name"] == "From":
+            #      print(header["value"])
+            #if msg_limiter > 5: break
+            msg_limiter += 1
+            #print(message["id"])
+          list_request = service.users().messages().list_next(list_request, list_response)
+          #print(list_response)
+          print(f"============ Page:{counter+1}==============")
+          counter += 1
+
+
+
+
+
+
+        #print(f"Printing object type in results variable: {type(results["messages"])}")
+        #print(f"Counting elements in messages list: {len(results["messages"])}")
+        #print(results["nextPageToken"])
 
         #for message in results["messages"]:   
-        payload = service.users().messages().get(userId="me", id="1a2477f8a8f0bebd").execute()
-        print((payload["payload"]["headers"]))
-           
+        #payload = service.users().messages().get(userId="me", id="1a2477f8a8f0bebd").execute()
+        #print((payload["payload"]["headers"]))
+        
+        
+        
+
+
+        
+        #Keys in results: dict_keys(['messages', 'nextPageToken', 'resultSizeEstimate'])
   except HttpError as error:
         # TODO(developer) - Handle errors from gmail API.
         print(f"An error occurred: {error}")
 
 
 ### NEXT
-#work on collecting all message IDs, so I can count and loop through how many emails from sender I receive
+# Create a dict, list, or tuple (or a combination of them) to log/count where each message comes from (probably domain best is best, but check with copilot)
+# Then once you have the data sort from most msgs recieved to least received
+# Finally, keep only the top 20 from that dict and present the data in the console. Check with copilot on the next crossroad
+##
 
 if __name__ == "__main__":
   main()
