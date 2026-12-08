@@ -5,6 +5,9 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+#from email.utils import parseaddr //legacy library, but more forgiving
+#from email import message_from_string
+#from email.policy import default
 
 # If modifying these scopes, delete the file token.json.
 SCOPES = [
@@ -136,7 +139,7 @@ def main():
         list_request = service.users().messages().list(userId="me")
         counter = 0
         msg_limiter = 0
-
+        parsed_response = []
         while counter < 1:
           print(f"============ Page:{counter+1}==============")
           list_response = list_request.execute()
@@ -144,9 +147,14 @@ def main():
             msg_id = message["id"]
             get_request = service.users().messages().get(userId="me", id=msg_id, format="metadata", metadataHeaders="From")
             get_response = get_request.execute()
-            print(f"get response: {get_response}")
-            msg_headers = get_response["payload"]["headers"]
-            print(msg_headers)
+            #print(f"get response: {get_response}")
+            msg_from = get_response["payload"]["headers"][0]["value"]
+      
+            msg_kbs = get_response["sizeEstimate"]/1000
+            msg_display_name = msg_from.split('<')[0].strip()
+            msg_email = msg_from.split('<')[1].strip('>')
+            parsed_response.append({'kb_size': msg_kbs,'display_name':msg_display_name,'email':msg_email})
+            ##print(f"Estimated size: {msg_kbs} KBs ||| Display name: {msg_display_name} ||| Email: {msg_email}")
             #for header in msg_headers:
             #   if header["name"] == "From":
             #      print(header["value"])
