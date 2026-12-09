@@ -99,7 +99,11 @@ def check_profile(creds):
       # TODO(developer) - Handle errors from gmail API.
       print(f"An error occurred: {error}")
 
-
+def check_last_domain(email):
+    # Matches from the last @ to the end of the string
+    if re.search(r'@[^@]*$', email):
+        return True
+    return False
     
 
 def main():
@@ -140,6 +144,11 @@ def main():
         counter = 0
         msg_limiter = 0
         parsed_response = []
+        From = []
+        x_domains = []
+        domain_counter = 1
+        domain_results = []
+      
         while counter < 1:
           print(f"============ Page:{counter+1}==============")
           list_response = list_request.execute()
@@ -147,25 +156,38 @@ def main():
             msg_id = message["id"]
             get_request = service.users().messages().get(userId="me", id=msg_id, format="metadata", metadataHeaders="From")
             get_response = get_request.execute()
+            #if "From" in get_response:
             #print(f"get response: {get_response}")
             msg_from = get_response["payload"]["headers"][0]["value"]
-      
+            #print(msg_from)
+            #with open("msg_from.txt", "a") as file:
+            #  file.write(f"{msg_from}\n")
             msg_kbs = get_response["sizeEstimate"]/1000
-            msg_display_name = msg_from.split('<')[0].strip()
-            msg_email = msg_from.split('<')[1].strip('>')
-            parsed_response.append({'kb_size': msg_kbs,'display_name':msg_display_name,'email':msg_email})
-            ##print(f"Estimated size: {msg_kbs} KBs ||| Display name: {msg_display_name} ||| Email: {msg_email}")
-            #for header in msg_headers:
-            #   if header["name"] == "From":
-            #      print(header["value"])
-            #if msg_limiter > 5: break
-            msg_limiter += 1
+            
+            #msg_display_name = msg_from.split('<')[0].strip()
+            #parsed_response.append({'kb_size': msg_kbs,'From': msg_from})
+            #From.append(msg_from)
+            #print(f"Estimated size: {msg_kbs} KBs ||| Message From: {msg_from}")
+            ugly_domain = msg_from[msg_from.rfind("@") + 1:]
+            x_domains.append(ugly_domain)
+            print(ugly_domain)
+       
+            
+            msg_limiter += 1  
+            if msg_limiter > 50: break
+            
             #print(message["id"])
           list_request = service.users().messages().list_next(list_request, list_response)
           #print(list_response)
+          for domain in x_domains:
+            if ugly_domain in domain:
+                domain_counter +=1
+            domain_results.append((domain, domain_counter))
+            #print(f"domain: {domain} || counter: {domain_counter}")
+          print(dict(domain_results))
           print(f"============ Page:{counter+1}==============")
           counter += 1
-
+          
 
 
 
@@ -180,8 +202,6 @@ def main():
         #print((payload["payload"]["headers"]))
         
         
-        
-
 
         
         #Keys in results: dict_keys(['messages', 'nextPageToken', 'resultSizeEstimate'])
@@ -190,7 +210,7 @@ def main():
         print(f"An error occurred: {error}")
 
 
-### NEXT
+### NEXT, FIX THE COUNT!!!!
 # Create a dict, list, or tuple (or a combination of them) to log/count where each message comes from (probably domain best is best, but check with copilot)
 # Then once you have the data sort from most msgs recieved to least received
 # Finally, keep only the top 20 from that dict and present the data in the console. Check with copilot on the next crossroad
