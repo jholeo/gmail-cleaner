@@ -25,3 +25,4 @@ __pycache__/
 test.txt
 response.txt
 msg_from.txt
+domain_counts.json

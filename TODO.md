@@ -1,10 +1,21 @@
 # Project tasks
 
+## Analyzer core
+
+- [x] Sanitize extracted domains (strip whitespace, remove trailing `>`,
+  lowercase) and handle missing `From` headers safely.
+- [ ] Remove the 1-page / 50-message test caps, handle pagination until
+  `list_next()` returns `None`, and filter `INBOX` if intended.
+- [ ] Sort `domain_counts` from highest to lowest and display the top 10–20
+  senders in the console.
+
+## Polish & submission
+
 - [ ] Fix the duplicate-looking authorization link output when the browser
-  fails to open in WSL (you can see this issue after deleting the token.json file and running the script). How should users open the link if automatic launch
-  isn't available?
+  fails to open in WSL (visible after deleting `token.json` and running the
+  script). How should users open the link if automatic launch isn't available?
 - [ ] Review the permissions each API operation needs and request only the
-  necessary scopes (you can see the scopes in the SCOPES list in the script). Consider whether permanent deletion is needed.
-- [ ] Investigate how to simplify or automate the README setup steps. Which
-  steps can the program handle, and which require the user to configure or
-  authorize their Google account?
+  necessary read-only scopes in `SCOPES` (then delete `token.json` to
+  reauthorize).
+- [ ] Update `README.md` to match the read-only analyzer scope, and investigate
+  how to simplify or automate the setup steps for users.
