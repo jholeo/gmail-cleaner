@@ -5,6 +5,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+import json
 #from email.utils import parseaddr //legacy library, but more forgiving
 #from email import message_from_string
 #from email.policy import default
@@ -140,17 +141,16 @@ def main():
   try:
         # Call the Gmail API
         service = build("gmail", "v1", credentials=creds)
-        list_request = service.users().messages().list(userId="me")
+        list_request = service.users().messages().list(userId="me", maxResults=50)
         counter = 0
-        msg_limiter = 0
-        parsed_response = []
+        #msg_limiter = 0
         From = []
         x_domains = []
-        domain_counter = 1
-        domain_results = []
-      
-        while counter < 1:
+        domain_counts = {}
+
+        while list_request:
           print(f"============ Page:{counter+1}==============")
+          x_domains.clear()
           list_response = list_request.execute()
           for message in list_response["messages"]:  #looping through each message dictionary in the messages list
             msg_id = message["id"]
@@ -158,33 +158,42 @@ def main():
             get_response = get_request.execute()
             #if "From" in get_response:
             #print(f"get response: {get_response}")
-            msg_from = get_response["payload"]["headers"][0]["value"]
+            payload = get_response.get("payload", {})
+            headers = payload.get("headers", [])
+            if not headers:
+               continue
+            msg_from = headers[0].get("value", "")
+
+            if "@" not in msg_from:
+               continue
             #print(msg_from)
             #with open("msg_from.txt", "a") as file:
             #  file.write(f"{msg_from}\n")
             msg_kbs = get_response["sizeEstimate"]/1000
             
-            #msg_display_name = msg_from.split('<')[0].strip()
-            #parsed_response.append({'kb_size': msg_kbs,'From': msg_from})
-            #From.append(msg_from)
             #print(f"Estimated size: {msg_kbs} KBs ||| Message From: {msg_from}")
             ugly_domain = msg_from[msg_from.rfind("@") + 1:]
-            x_domains.append(ugly_domain)
-            print(ugly_domain)
-       
+            x_domains.append(ugly_domain.strip().rstrip(">").lower())
+            #print(ugly_domain)
             
-            msg_limiter += 1  
-            if msg_limiter > 50: break
+            #msg_limiter += 1  
+            #if msg_limiter > 50: break
             
             #print(message["id"])
           list_request = service.users().messages().list_next(list_request, list_response)
           #print(list_response)
+          #print(ugly_domain)
           for domain in x_domains:
-            if ugly_domain in domain:
-                domain_counter +=1
-            domain_results.append((domain, domain_counter))
+            if domain in domain_counts:
+                domain_counts[domain] += 1
+            else:
+                domain_counts[domain] = 1
+
+          with open("domain_counts.json", "w") as file:
+            json.dump(domain_counts, file, indent=2)
+
+          print(domain_counts)
             #print(f"domain: {domain} || counter: {domain_counter}")
-          print(dict(domain_results))
           print(f"============ Page:{counter+1}==============")
           counter += 1
           
